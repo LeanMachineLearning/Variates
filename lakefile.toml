@@ -9,10 +9,6 @@ autoImplicit = false
 relaxedAutoImplicit = false
 
 [[require]]
-name = "FFI"
-path = "FFI"
-
-[[require]]
 name = "batteries"
 scope = "leanprover-community"
 rev = "v4.37.0-rc1"
@@ -21,6 +17,14 @@ rev = "v4.37.0-rc1"
 name = "pcg64"
 git = "https://github.com/LeanMachineLearning/PCG64"
 rev = "main"
+
+# Bindings to C functions that the core library does not provide. The `@[extern]` declarations
+# need native code for the interpreter to run them (`#eval`, `run_cmd`, `#guard`), in this package
+# and in those that import it.
+[[lean_lib]]
+name = "FFI"
+srcDir = "FFI"
+precompileModules = true
 
 [[lean_lib]]
 name = "Variates"

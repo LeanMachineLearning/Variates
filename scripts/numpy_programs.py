@@ -41,7 +41,20 @@ def binomials(rng, n):
     return out
 
 
-PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials}
+def arrays(rng, n):
+    lo, hi = np.array([0.0, -1, 10]), np.array([1.0, 1, 20])
+    out = []
+    for _ in range(n):
+        out += [bits(x) for x in rng.uniform(-3, 7, 3)]
+        out += [bits(x) for x in np.ravel(rng.normal(1, 2, (2, 2)))]
+        out += [bits(x) for x in rng.standard_exponential(2)]
+        out += [str(x) for x in rng.integers(1000, size=3)]
+        out += [str(x) for x in rng.binomial(10, 0.3, 2)]
+        out += [bits(x) for x in np.ravel(rng.uniform(lo, hi, (2, 3)))]
+    return out
+
+
+PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "arrays": arrays}
 
 
 def reference(rng, n):

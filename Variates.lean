@@ -1,7 +1,13 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import Variates.Basic
-public import Variates.Binomial
-public import Variates.Distributions
-public import Variates.Ziggurat
-public import Variates.ZigguratSampler
+public import Variates.Continuous.Exponential
+public import Variates.Continuous.Normal
+public import Variates.Continuous.Uniform
+public import Variates.Core.Bounded
+public import Variates.Core.Monad
+public import Variates.Core.Ziggurat.Sampler
+public import Variates.Core.Ziggurat.Tables
+public import Variates.Discrete.Binomial
+public import Variates.Discrete.Integers
+public import Variates.Distribution.Array
+public import Variates.Distribution.Basic

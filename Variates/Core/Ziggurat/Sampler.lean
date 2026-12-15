@@ -5,7 +5,7 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import Variates.Basic
+public import Variates.Core.Monad
 
 /-!
 # The ziggurat sampler
@@ -15,10 +15,11 @@ This file implements the ziggurat method of Marsaglia and Tsang in the form that
 strips of equal area; a draw picks a strip and a point in it, and is accepted at once when the
 point falls in the strip's rectangular part, which is where about 99% of the draws end.
 
-The tables the two samplers read live in `Variates.Ziggurat`, and the samplers themselves in
-`Variates.Distributions`; this file holds only the shape they share, which is generic in the tables
-`k`, `w` and `f` and in the three functions that say how a 64-bit output is cut up, what the
-density is, and how the base strip's tail is sampled.
+The tables the two samplers read live in `Variates.Core.Ziggurat.Tables`, and the samplers
+themselves in `Variates.Continuous.Normal` and `Variates.Continuous.Exponential`; this file holds
+only the shape they share, which is generic in the tables `k`, `w` and `f` and in the three
+functions that say how a 64-bit output is cut up, what the density is, and how the base strip's
+tail is sampled.
 
 ## Main definitions
 
@@ -72,7 +73,7 @@ rather than returning to `ziggurat`, so the two together run exactly the loop of
     (tail : UInt64 → VariatesT m Float) (idx : Nat) (ri : UInt64) (x : Float) :
     VariatesT m Float := do
   if idx == 0 then tail ri
-  else if zigguratWedge f idx (← random) (density x) then return x
+  else if zigguratWedge f idx (← nextDouble) (density x) then return x
   else
     let (idx, ri, x) := zigguratCandidate w split (← randUInt64)
     if ri < k[idx]! then return x

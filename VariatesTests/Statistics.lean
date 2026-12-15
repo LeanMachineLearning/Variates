@@ -3,6 +3,7 @@ Copyright (c) 2026 Gaëtan Serré. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Gaëtan Serré
 -/
+import Numeric
 import Variates
 
 /-!
@@ -20,21 +21,20 @@ value at level `1%` for a fully specified distribution.
   American Statistical Association 69 (1974), 730-737.
 -/
 
-open Variates
+open Numeric Variates
 
 /-- The Anderson–Darling statistic of the sample `xs` against the distribution of cumulative
-distribution function `cdf`. -/
-def andersonDarling (cdf : Float → Float) (xs : Array Float) : Float := Id.run do
-  let u := (xs.map cdf).qsort
-  let n := u.size
-  let mut s := 0
-  for i in [0:n] do
-    s := s + (2 * i.toFloat + 1) * (Float.log u[i]! + Float.log (1 - u[n - 1 - i]!))
-  return -n.toFloat - s / n.toFloat
+distribution function `cdf`: `-n - Σᵢ (2i + 1) (log uᵢ + log (1 - uₙ₋₁₋ᵢ)) / n`, where `u` is the
+sorted array of the `cdf x` for `x` in `xs`. -/
+def andersonDarling (cdf : Float → Float) (xs : NDArray Float) : Float := Id.run do
+  let u := (xs.map cdf).sort!
+  let n := u.size.toFloat
+  let w : NDArray Float := .ofFn [u.size] fun i _ ↦ 2 * (i.headD 0).toFloat + 1
+  return -n - (w * (u.log + (1 - u.flip!).log)).foldl (· + ·) 0 / n
 
 /-- Whether `uniform low high` passes the Anderson–Darling test on `100000` draws. -/
 def uniformPasses (low high : Float) : VariatesT IO Bool := do
-  let xs ← (Array.range 100000).mapM fun _ ↦ uniform low high
+  let xs ← uniform low high [100000]
   return andersonDarling (fun x ↦ (x - low) / (high - low)) xs < 3.857
 
 /-- info: [true, true, true] -/

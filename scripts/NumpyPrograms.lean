@@ -5,6 +5,7 @@ Authors: Gaëtan Serré
 -/
 module
 
+import Numeric
 import Variates
 
 /-!
@@ -13,13 +14,13 @@ import Variates
 `lake exe numpy-programs <program> <seed> <n>` runs a program with a generator seeded with `seed`.
 `scripts/numpy_programs.py` holds the same programs written with NumPy.
 
-* `integers`, `floats` and `binomials` print each draw on its own line, the floats as their bits.
-  `scripts/check_numpy.py` compares them with NumPy's.
+* `integers`, `floats`, `binomials` and `arrays` print each draw on its own line, the floats as
+  their bits. `scripts/check_numpy.py` compares them with NumPy's.
 * `reference` prints the bits of its result and its running time in nanoseconds.
   `scripts/bench_numpy.py` compares that time with NumPy's.
 -/
 
-open Variates
+open Numeric Variates
 
 /-- `n` rounds of `uniformInt 1000`, `uniformBoundedInt (-5) 5 true` and `uniformInt (2 ^ 40)`. -/
 def integers (n : Nat) : VariatesT IO Unit := do
@@ -41,6 +42,20 @@ def binomials (n : Nat) : VariatesT IO Unit := do
   for _ in [:n] do
     for (k, p) in [(10, 0.3), (10, 0.7), (1000, 0.3), (1000, 0.7), (1, 0.5)] do
       IO.println (← binomial k p)
+
+/-- `n` rounds of arrays: `uniform (-3) 7 [3]`, `normal 1 2 [2, 2]`, `standardExponential [2]`,
+`(uniformInt 1000) [3]`, `binomial 10 0.3 [2]`, and two points of the box
+`[0, 1) × [-1, 1) × [10, 20)` drawn with `Distribution.each`, each entry on its own line in
+row-major order. -/
+def arrays (n : Nat) : VariatesT IO Unit := do
+  let box := NDArray.zipWith! uniform (.ofList1 [0, -1, 10]) (.ofList1 [1, 1, 20])
+  for _ in [:n] do
+    for x in (← uniform (-3) 7 [3]).toList do IO.println x.toBits
+    for x in (← normal 1 2 [2, 2]).toList do IO.println x.toBits
+    for x in (← standardExponential [2]).toList do IO.println x.toBits
+    for x in (← (uniformInt 1000) [3]).toList do IO.println x
+    for x in (← binomial 10 0.3 [2]).toList do IO.println x
+    for x in (← Distribution.each box [2, 3]).toList do IO.println x.toBits
 
 /-- The sum over `n` steps of `k * x + e * u`, with `k`, `x`, `e` and `u` drawn from
 `binomial 20 0.3`, `standardNormal`, `exponential 2` and `uniform 0 1`. -/
@@ -64,6 +79,7 @@ public def main (args : List String) : IO UInt32 := do
     | "integers" => (integers n).runWith seed
     | "floats" => (floats n).runWith seed
     | "binomials" => (binomials n).runWith seed
+    | "arrays" => (arrays n).runWith seed
     | "reference" =>
       let t0 ← IO.monoNanosNow
       let r ← (reference n).runWith seed
@@ -74,5 +90,6 @@ public def main (args : List String) : IO UInt32 := do
       return 1
     return 0
   | _ =>
-    IO.eprintln "usage: numpy-programs (integers | floats | binomials | reference) <seed> <n>"
+    IO.eprintln
+      "usage: numpy-programs (integers | floats | binomials | arrays | reference) <seed> <n>"
     return 1

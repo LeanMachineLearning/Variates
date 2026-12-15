@@ -6,20 +6,22 @@ Authors: Gaëtan Serré
 module
 
 public import FFI.Float
-public import Variates.Basic
+public import Variates.Distribution.Basic
 
 /-!
-# Binomial sampling by inversion and BTPE
+# Binomial distributions
 
 This file implements the two samplers behind NumPy's `Generator.binomial`: the inversion of the
 cumulative distribution when `n * p ≤ 30`, and the BTPE algorithm of Kachitvichyanukul and
-Schmeiser beyond. `Variates.binomial`, in `Variates.Distributions`, chooses between them and mirrors
-the count when `p > 1 / 2`.
+Schmeiser beyond. `binomialDraw` chooses between them and mirrors the count when `p > 1 / 2`.
 
 ## Main definitions
 
 * `Inversion`, `Inversion.setup`, `Inversion.draw`: NumPy's `random_binomial_inversion`
 * `BTPE`, `BTPE.setup`, `BTPE.accept`, `BTPE.draw`: NumPy's `random_binomial_btpe`
+* `binomialDraw`: NumPy's `random_binomial`, which chooses between the two
+* `binomial` / `bernoulli`: the binomial and Bernoulli distributions, as NumPy's
+  `Generator.binomial`
 
 ## References
 
@@ -69,7 +71,7 @@ partial def Inversion.walk (s : Inversion) (x px u : Float) : Float :=
 
 /-- Sample by inverting the cumulative distribution, as NumPy's `random_binomial_inversion`. -/
 partial def Inversion.draw (s : Inversion) : VariatesT m Float := do
-  let x := s.walk 0 s.qn (← random)
+  let x := s.walk 0 s.qn (← nextDouble)
   if x < 0 then s.draw else return x
 
 /-! ## BTPE -/
@@ -171,8 +173,8 @@ def BTPE.accept (b : BTPE) (y v : Float) : Bool := Id.run do
 /-- Draw a candidate from the triangle, the parallelogram or one of the two exponential tails, and
 start over until one is accepted, as steps 10 to 60 of `random_binomial_btpe`. -/
 partial def BTPE.draw (b : BTPE) : VariatesT m Float := do
-  let u := (← random) * b.p4
-  let v ← random
+  let u := (← nextDouble) * b.p4
+  let v ← nextDouble
   if u ≤ b.p1 then
     return Float.floor (b.xm - b.p1 * v + u)
   else if u ≤ b.p2 then
@@ -195,5 +197,29 @@ partial def BTPE.draw (b : BTPE) : VariatesT m Float := do
     else
       let v := v * (u - b.p3) * b.lamr
       if b.accept y v then return y else b.draw
+
+/-! ## The distributions -/
+
+/-- Draw the number of successes in `n` independent trials of probability `p`, for `0 ≤ p ≤ 1`, as
+NumPy's `random_binomial`: by inversion when `n * min p (1 - p) ≤ 30` and by BTPE beyond, with the
+smaller of `p` and `1 - p`, the count being mirrored when it took `1 - p`. -/
+def binomialDraw (n : Nat) (p : Float) : VariatesT m Nat := do
+  let nf := n.toUInt64.toFloat
+  if nf == 0 || p == 0.0 then return 0
+  let r := if p ≤ 0.5 then p else 1.0 - p
+  let count (y : Float) : Nat := (if p ≤ 0.5 then y else nf - y).toUInt64.toNat
+  if r * nf ≤ 30.0 then return count (← (Inversion.setup nf r).draw)
+  else return count (← (BTPE.setup nf r).draw)
+
+/-- The binomial distribution of the number of successes in `n` independent trials of probability
+`p`, as NumPy's `Generator.binomial`: `← binomial 10 0.3` is `rng.binomial(10, 0.3)`. Invalid
+unless `0 ≤ p ≤ 1`. -/
+@[inline] def binomial (n : Nat) (p : Float) : Distribution Nat where
+  check := do if p < 0.0 || 1.0 < p || p.isNaN then throw "p < 0, p > 1 or p is NaN"
+  draw := binomialDraw n p
+
+/-- The Bernoulli distribution of parameter `p`, `1` with probability `p` and `0` otherwise, as
+NumPy's `Generator.binomial(1, p)`. Invalid unless `0 ≤ p ≤ 1`. -/
+@[inline] def bernoulli (p : Float) : Distribution Nat := binomial 1 p
 
 end Variates

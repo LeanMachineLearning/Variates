@@ -116,3 +116,10 @@ python3 scripts/bench_numpy.py   # running time against NumPy
 
 `lake test` also runs goodness-of-fit tests that do not rely on NumPy: `uniform` must pass the
 Anderson–Darling test at level 1% on 100000 draws.
+
+## License
+
+Variates is released under the Apache License 2.0, see [LICENSE](LICENSE). The samplers are
+translated from [NumPy](https://github.com/numpy/numpy), and the ziggurat tables are copied from it.
+The headers of these files give the copyright notices of the original code, and
+[LICENSES/NumPy.md](LICENSES/NumPy.md) reproduces its licenses.

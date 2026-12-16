@@ -22,6 +22,8 @@ Available distributions:
 - `exponential` / `standardExponential`
 - `binomial`
 - `bernoulli`
+- `poisson`
+- `geometric`
 
 ## Installation
 
@@ -71,7 +73,7 @@ rng = numpy.random.default_rng(42)
 The scripts need NumPy 2.5.5.
 
 ```bash
-python3 scripts/check_numpy.py   # same draws as NumPy on three programs
+python3 scripts/check_numpy.py   # same draws as NumPy on four programs
 python3 scripts/bench_numpy.py   # running time against NumPy
 ```
 

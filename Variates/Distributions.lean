@@ -8,6 +8,7 @@ module
 public import FFI.Float
 public import Variates.Basic
 public import Variates.Binomial
+public import Variates.Poisson
 public import Variates.Ziggurat
 public import Variates.ZigguratSampler
 
@@ -20,7 +21,8 @@ seeded alike produce the same values.
 
 The draws taken straight from the generator, `randUInt64`, `randUInt32` and `random`, are in
 `Variates.Basic`; the ziggurat shared by the normal and the exponential is in
-`Variates.ZigguratSampler` and its tables in `Variates.Ziggurat`.
+`Variates.ZigguratSampler` and its tables in `Variates.Ziggurat`; the samplers behind `binomial`
+and `poisson` are in `Variates.Binomial` and `Variates.Poisson`.
 
 ## Main definitions
 
@@ -33,12 +35,16 @@ The draws taken straight from the generator, `randUInt64`, `randUInt32` and `ran
 * `standardExponential` / `exponential`: sample an exponential deviate, as NumPy's
   `Generator.exponential`
 * `binomial` / `bernoulli`: sample a binomial count, as NumPy's `Generator.binomial`
+* `poisson`: sample a Poisson count, as NumPy's `Generator.poisson`
+* `geometric`: sample the number of trials up to the first success, as NumPy's
+  `Generator.geometric`
 
 ## Implementation notes
 
-`uniform`, `normal` and the wedge test of the ziggurat compute `a * b + c` with `Float.fma`, as
-NumPy does when the C compiler contracts the expression into a fused multiply-add, which clang does
-on arm64. A NumPy built without that contraction rounds twice and may differ in the last bit.
+`uniform`, `normal`, the wedge test of the ziggurat and the samplers of `Variates.Poisson` compute
+`a * b + c` with `Float.fma`, as NumPy does when the C compiler contracts the expression into a
+fused multiply-add, which clang does on arm64. A NumPy built without that contraction rounds twice
+and may differ in the last bit.
 
 The samplers that check their parameters throw an `IO.userError` with NumPy's message, so they
 run in `VariatesT IO`; the others run in `VariatesT m` for any monad `m`.
@@ -198,5 +204,39 @@ def binomial (n : Nat) (p : Float) : VariatesT IO Nat := do
 /-- Sample `1` with probability `0 ≤ p ≤ 1` and `0` otherwise,
 as NumPy's `Generator.binomial(1, p)`. -/
 @[inline] def bernoulli (p : Float) : VariatesT IO Nat := binomial 1 p
+
+/-- Sample from the Poisson distribution of mean `lam`, as NumPy's `Generator.poisson`. Throws
+unless `0 ≤ lam ≤ poissonLamMax`. -/
+@[inline] def poisson (lam : Float := 1) : VariatesT IO Nat := do
+  unless lam ≥ 0 do throw <| IO.userError "lam < 0 or lam is NaN"
+  unless lam ≤ poissonLamMax do throw <| IO.userError "lam value too large"
+  poissonDraw lam
+
+/-- The first number of trials `x` whose cumulative probability `sum` reaches `u`, the probability
+of `x` trials exactly being `prod`, as the loop of NumPy's `random_geometric_search`. -/
+partial def geometricSearchLoop (q u sum prod : Float) (x : Nat) : Nat :=
+  if u > sum then
+    let prod := prod * q
+    geometricSearchLoop q u (sum + prod) prod (x + 1)
+  else x
+
+/-- Sample the geometric distribution of parameter `p` by walking up its cumulative distribution
+from one uniform draw, as NumPy's `random_geometric_search`, used when `p ≥ 1 / 3`. -/
+@[inline] def geometricSearch (p : Float) : VariatesT m Nat := do
+  return geometricSearchLoop (1.0 - p) (← random) p p 1
+
+/-- Sample the geometric distribution of parameter `p` as `⌈-e / log (1 - p)⌉` for a standard
+exponential draw `e`, as NumPy's `random_geometric_inversion`, used when `p < 1 / 3`. A quotient
+of `2 ^ 63` or more, for a tiny `p`, gives `2 ^ 63 - 1`, the largest `int64_t`, as in NumPy. -/
+@[inline] def geometricInversion (p : Float) : VariatesT m Nat := do
+  let z := Float.ceil (-(← standardExponential) / Float.log1p (-p))
+  return if z ≥ 9.223372036854776e18 then 9223372036854775807 else z.toUInt64.toNat
+
+/-- Sample the number of independent trials of probability `p` up to the first success, as NumPy's
+`Generator.geometric`: by `geometricSearch` when `p ≥ 1 / 3` and by `geometricInversion` below.
+Throws unless `0 < p ≤ 1`. -/
+@[inline] def geometric (p : Float) : VariatesT IO Nat := do
+  unless p > 0 && p ≤ 1 do throw <| IO.userError "p <= 0, p > 1 or p contains NaNs"
+  if p ≥ 0.333333333333333333333333 then geometricSearch p else geometricInversion p
 
 end Variates

@@ -41,6 +41,16 @@ def binomials(rng, n):
     return out
 
 
+def counts(rng, n):
+    out = []
+    for _ in range(n):
+        for lam in [0, 0.5, 3, 9.99, 10, 30, 1e6, 1e15]:
+            out.append(str(rng.poisson(lam)))
+        for p in [1, 0.5, 1 / 3, 0.2, 1e-3, 1e-12]:
+            out.append(str(rng.geometric(p)))
+    return out
+
+
 def arrays(rng, n):
     lo, hi = np.array([0.0, -1, 10]), np.array([1.0, 1, 20])
     out = []
@@ -54,7 +64,8 @@ def arrays(rng, n):
     return out
 
 
-PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "arrays": arrays}
+PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "counts": counts,
+            "arrays": arrays}
 
 
 def reference(rng, n):

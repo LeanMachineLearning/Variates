@@ -13,7 +13,8 @@ Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)`
 argument or with arrays of parameters, the floats being compared through their bits. The errors are
 raised where NumPy raises, but the messages for arrays of distributions are Variates' own. The
 scales and the widths are powers of two, so that `a + b * x` rounds alike with and without a fused
-multiply-add: these values do not depend on how NumPy was built.
+multiply-add, and the Poisson draws are far from the integers and from the bound of the acceptance
+test: these values do not depend on how NumPy was built.
 -/
 
 open Numeric Variates
@@ -43,6 +44,21 @@ def high : NDArray Float := .ofList1 [1, 1, 18]
 /-- info: [3, 2, 1, 0, 4] -/
 #guard_msgs in
 #eval VariatesT.runWith (m := IO) 0 do return (← binomial 10 0.3 [5]).toList
+
+/-- info: [2, 0, 7, 1, 4] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do return (← poisson 3 [5]).toList
+
+/-- info: [4, 5, 1, 1, 3] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do return (← geometric 0.2 [5]).toList
+
+/- One mean per column: `rng.poisson([0.5, 3, 30], (2, 3))`. `poisson` has a default argument, so
+it is mapped as a function of its mean. -/
+/-- info: [1, 0, 39, 1, 2, 37] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return (← Distribution.each ((NDArray.ofList1 [0.5, 3, 30]).map (poisson ·)) [2, 3]).toList
 
 /- A box `[low, high)`: `rng.uniform(low, high)`. -/
 /-- info: [4603912460380616784, 13825337964533551896, 4622003645936102622] -/

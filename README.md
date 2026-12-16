@@ -27,6 +27,7 @@ to a shape, it is the distribution of an array of that shape, an `NDArray` of th
 | `rng.exponential(2, 3)`, `rng.standard_exponential()` | `← exponential 2 [3]`, `← standardExponential` |
 | `rng.integers(6, size=3)`, `rng.integers(-5, 5, endpoint=True)` | `← (uniformInt 6) [3]`, `← uniformBoundedInt (-5) 5 true` |
 | `rng.binomial(10, 0.3, 4)` | `← binomial 10 0.3 [4]` |
+| `rng.poisson(3, 5)`, `rng.geometric(0.2)` | `← poisson 3 [5]`, `← geometric 0.2` |
 | `rng.uniform(low, high, (n, d))` with arrays `low`, `high` | `← Distribution.each (NDArray.zipWith! uniform low high) [n, d]` |
 
 The other distributions are `normalOfVariance`, `bernoulli`, `uniformNat` and `uniformBoundedNat`.
@@ -104,7 +105,7 @@ Everything about arrays is done by Numeric: Variates only draws their entries.
 The scripts need NumPy 2.5.5.
 
 ```bash
-python3 scripts/check_numpy.py   # same draws as NumPy on four programs
+python3 scripts/check_numpy.py   # same draws as NumPy on five programs
 python3 scripts/bench_numpy.py   # running time against NumPy
 ```
 

@@ -23,6 +23,13 @@ Schmeiser beyond. `binomialDraw` chooses between them and mirrors the count when
 * `binomial` / `bernoulli`: the binomial and Bernoulli distributions, as NumPy's
   `Generator.binomial`
 
+## Implementation notes
+
+`Inversion.setup`, `BTPE.setup`, `BTPE.draw` and `BTPE.accept` call `Float.fma` where clang
+contracts NumPy's expressions `a * b + c` into a fused multiply-add on arm64. The draws are
+integers, so the rounding matters only when it moves a value across an integer or a bound: for
+`n` beyond `10 ^ 15`, about one draw in `10 ^ 5`.
+
 ## References
 
 * V. Kachitvichyanukul and B. W. Schmeiser, *Binomial random variate generation*, Communications
@@ -56,7 +63,7 @@ structure Inversion where
 @[inline] def Inversion.setup (n p : Float) : Inversion :=
   let q := 1.0 - p
   let np := n * p
-  let b := np + 10.0 * Float.sqrt (np * q + 1)
+  let b := Float.fma 10.0 (Float.sqrt (Float.fma np q 1)) np
   { n, p, q, qn := Float.exp (n * Float.log1p (-p)), bound := if n < b then n else b }
 
 /-- Walk up the cumulative distribution from `x`, whose probability is `px`, until it passes `u`,
@@ -114,18 +121,18 @@ the smaller of `p` and `1 - p`. -/
 @[inline] def BTPE.setup (n p : Float) : BTPE :=
   let r := if p < 1.0 - p then p else 1.0 - p
   let q := 1.0 - r
-  let fm := n * r + r
+  let fm := Float.fma n r r
   let mode := Float.floor fm
-  let p1 := Float.floor (2.195 * Float.sqrt (n * r * q) - 4.6 * q) + 0.5
+  let p1 := Float.floor (Float.fma 2.195 (Float.sqrt (n * r * q)) (-(4.6 * q))) + 0.5
   let xm := mode + 0.5
   let xl := xm - p1
   let xr := xm + p1
   let c := 0.134 + 20.5 / (15.3 + mode)
-  let al := (fm - xl) / (fm - xl * r)
+  let al := (fm - xl) / Float.fma (-xl) r fm
   let ar := (xr - fm) / (xr * q)
   let laml := al * (1.0 + al / 2.0)
   let lamr := ar * (1.0 + ar / 2.0)
-  let p2 := p1 * (1.0 + 2.0 * c)
+  let p2 := p1 * Float.fma 2.0 c 1.0
   let p3 := p2 + c / laml
   { n, r, q, mode, xm, p1, xl, xr, c, laml, lamr, p2, p3, p4 := p3 + c / lamr,
     nrq := n * r * q }
@@ -157,7 +164,7 @@ def BTPE.accept (b : BTPE) (y v : Float) : Bool := Id.run do
     if b.mode < y then return !(v > btpeUp a s 1.0 (b.mode + 1) y)
     if b.mode > y then return !(v > btpeDown a s 1.0 (y + 1) b.mode)
     return !(v > 1.0)
-  let rho := (k / b.nrq) * ((k * (k / 3.0 + 0.625) + 0.16666666666666666) / b.nrq + 0.5)
+  let rho := (k / b.nrq) * (Float.fma k (k / 3.0 + 0.625) 0.16666666666666666 / b.nrq + 0.5)
   let t := -k * k / (2 * b.nrq)
   let a := Float.log v
   if a < t - rho then return true
@@ -166,9 +173,9 @@ def BTPE.accept (b : BTPE) (y v : Float) : Bool := Id.run do
   let f1 := b.mode + 1
   let z := b.n + 1 - b.mode
   let w := b.n - y + 1
-  return !(a > b.xm * Float.log (f1 / x1) + (b.n - b.mode + 0.5) * Float.log (z / w) +
-    (y - b.mode) * Float.log (w * b.r / (x1 * b.q)) +
-    btpeStirling f1 + btpeStirling z - btpeStirling x1 - btpeStirling w)
+  let main := Float.fma (y - b.mode) (Float.log (w * b.r / (x1 * b.q)))
+    (Float.fma b.xm (Float.log (f1 / x1)) ((b.n - b.mode + 0.5) * Float.log (z / w)))
+  return !(a > main + btpeStirling f1 + btpeStirling z - btpeStirling x1 - btpeStirling w)
 
 /-- Draw a candidate from the triangle, the parallelogram or one of the two exponential tails, and
 start over until one is accepted, as steps 10 to 60 of `random_binomial_btpe`. -/
@@ -176,10 +183,10 @@ partial def BTPE.draw (b : BTPE) : VariatesT m Float := do
   let u := (← nextDouble) * b.p4
   let v ← nextDouble
   if u ≤ b.p1 then
-    return Float.floor (b.xm - b.p1 * v + u)
+    return Float.floor (Float.fma (-b.p1) v b.xm + u)
   else if u ≤ b.p2 then
     let x := b.xl + (u - b.p1) / b.c
-    let v := v * b.c + 1.0 - Float.abs (b.mode - x + 0.5) / b.p1
+    let v := Float.fma v b.c 1.0 - Float.abs (b.mode - x + 0.5) / b.p1
     if v > 1.0 then b.draw
     else
       let y := Float.floor x

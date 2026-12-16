@@ -8,7 +8,7 @@ import Variates
 /-!
 # Statistical tests
 
-Goodness-of-fit tests of the samplers, which do not rely on NumPy. Each test draws `100000` values
+Goodness-of-fit tests of `uniform`, which do not rely on NumPy. Each test draws `100000` values
 from a fixed seed and checks that the Anderson–Darling statistic stays below `3.857`, its critical
 value at level `1%` for a fully specified distribution.
 
@@ -34,7 +34,7 @@ def andersonDarling (cdf : Float → Float) (xs : Array Float) : Float := Id.run
 
 /-- Whether `uniform low high` passes the Anderson–Darling test on `100000` draws. -/
 def uniformPasses (low high : Float) : VariatesT IO Bool := do
-  let xs ← (Array.range 100000).mapM fun _ ↦ uniform low high
+  let xs ← (Array.range 100000).mapM fun _ ↦ (uniform low high).sample
   return andersonDarling (fun x ↦ (x - low) / (high - low)) xs < 3.857
 
 /-- info: [true, true, true] -/

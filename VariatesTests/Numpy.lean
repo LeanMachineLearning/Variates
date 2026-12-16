@@ -8,65 +8,95 @@ import Variates
 /-!
 # Tests against NumPy
 
-Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)`, the floats being
-compared through their bits, or the message of the error it raises.
+Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)`, unless a test
+says otherwise, the floats being compared through their bits, or the message of the error it
+raises. Where NumPy accepts a NaN or infinite parameter, the message is Variates' own. The
+distributions are sampled in `VariatesT IO`, written `(m := IO)` where nothing else fixes the
+monad.
 -/
 
 open Variates
 
 /-- info: [4593697928905458753, 13817299636450051532, 4603943633965068397] -/
 #guard_msgs in
-#eval Id.run <| VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [(← standardNormal).toBits, (← standardNormal).toBits, (← standardNormal).toBits]
 
 /-- info: [4604299501683979802, 4607270676298876618, 4581366103216777397] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [(← exponential).toBits, (← exponential).toBits, (← exponential).toBits]
 
 /-- info: [850, 636, 511] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← uniformInt 1000, ← uniformInt 1000, ← uniformInt 1000]
 
 /-- info: [320, 301, 305] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← binomial 1000 0.3, ← binomial 1000 0.3, ← binomial 1000 0.3]
 
 /-- info: [3, 2, 1] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← binomial 10 0.3, ← binomial 10 0.3, ← binomial 10 0.3]
 
 /-- info: [7, 8, 9] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← binomial 10 0.7, ← binomial 10 0.7, ← binomial 10 0.7]
 
 /-- info: [680, 699, 695] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← binomial 1000 0.7, ← binomial 1000 0.7, ← binomial 1000 0.7]
+
+/- `poisson` multiplies uniform draws below `10`, and uses PTRS from `10` on. -/
+/-- info: [2, 0, 7] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [← poisson 3, ← poisson 3, ← poisson 3]
+
+/-- info: [32, 16, 32] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [← poisson 30, ← poisson 30, ← poisson 30]
+
+/-- info: [1000394, 997431, 1001003] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [← poisson 1e6, ← poisson 1e6, ← poisson 1e6]
+
+/- `geometric` walks up the cumulative distribution from `1 / 3` on, and inverts it below. -/
+/-- info: [2, 1, 1] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [← geometric 0.5, ← geometric 0.5, ← geometric 0.5]
+
+/-- info: [7, 10, 1] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [← geometric 0.1, ← geometric 0.1, ← geometric 0.1]
 
 /-- info: [3, 1, 0] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← uniformBoundedInt (-5) 5, ← uniformBoundedInt (-5) 5, ← uniformBoundedInt (-5) 5]
 
 /-- info: [9, 7, 5] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [← uniformInt 10 true, ← uniformInt 10 true, ← uniformInt 10 true]
 
 /-- info: [4615988949053893180, 4613508535442752620, 4611962810948084558] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [(← uniform 2 5).toBits, (← uniform 2 5).toBits, (← uniform 2 5).toBits]
 
 /-- info: [4608314895953748240, 4604802629147647258, 4612318425823598646] -/
 #guard_msgs in
-#eval VariatesT.runWith 0 do
+#eval VariatesT.runWith (m := IO) 0 do
   return [(← normal 1 2).toBits, (← normal 1 2).toBits, (← normal 1 2).toBits]
 
 /-- info: ["high - low < 0", "high - low < 0", "high - low range exceeds valid bounds",
@@ -74,4 +104,54 @@ open Variates
 #guard_msgs (whitespace := lax) in
 #eval [(1.0, 0.0), (0.0, -0.0), (0.0, 1.0 / 0.0), (0.0 / 0.0, 1.0), (-1e308, 1e308)].mapM
   fun (low, high) ↦ do
-    try return toString (← (uniform low high).runWith 0) catch e => return toString e
+    try return toString (← (uniform low high).sample.runWith 0) catch e => return toString e
+
+/-- info: ["p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN",
+  "p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN", "0"] -/
+#guard_msgs (whitespace := lax) in
+#eval [-0.1, 1.5, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, -0.0].mapM fun p ↦ do
+  try return toString (← (binomial 10 p).sample.runWith 0) catch e => return toString e
+
+/- The mean ranges from `0` to `poissonLamMax`, whose draws are close to `2 ^ 63`. -/
+/-- info: ["lam < 0 or lam is NaN", "lam < 0 or lam is NaN", "lam < 0 or lam is NaN",
+  "lam value too large", "lam value too large", "lam value too large", "0", "0",
+  "9223372007681083392"] -/
+#guard_msgs (whitespace := lax) in
+#eval [-1, 0.0 / 0.0, -1.0 / 0.0, 1e20, .ofBits (poissonLamMax.toBits + 1), 1.0 / 0.0, -0.0, 0,
+    poissonLamMax].mapM fun lam ↦ do
+  try return toString (← (poisson lam).sample.runWith 0) catch e => return toString e
+
+/- A tiny `p` gives the largest `int64_t`. -/
+/-- info: ["p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs",
+  "p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs",
+  "p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs", "1",
+  "9223372036854775807"] -/
+#guard_msgs (whitespace := lax) in
+#eval [0, -0.1, 1.5, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, 1, .ofBits 1].mapM fun p ↦ do
+  try return toString (← (geometric p).sample.runWith 0) catch e => return toString e
+
+/- NumPy's reference build, on macOS arm64, fuses `a * b + c` into a fused multiply-add within an
+expression, and so does `binomial`. With the seed `528414`, the 426th draw of this binomial is
+`1922839167454475` there, while a NumPy built without fused multiply-adds draws
+`1922839167454476`. -/
+/-- info: (true, 1922839167454475) -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 528414 do
+  let p : Float := 0.412119392939301
+  let mut x := 0
+  for _ in [:426] do x ← binomial 4665733526348765 p
+  return (p.toBits == 4601095702895800284, x)
+
+/- NumPy accepts NaN and infinite parameters in `normal` and `exponential`, and draws `nan` or
+`inf` from them. Variates rejects them, after NumPy's own checks. -/
+/-- info: ["loc is NaN or infinite", "loc is NaN or infinite", "scale is NaN or infinite",
+  "scale is NaN or infinite", "scale < 0", "scale < 0", "loc is NaN or infinite",
+  "var is NaN or infinite", "var is NaN or infinite", "var < 0", "scale is NaN or infinite",
+  "scale is NaN or infinite", "scale < 0"] -/
+#guard_msgs (whitespace := lax) in
+#eval [normal (0.0 / 0.0) 1, normal (-1.0 / 0.0) 1, normal 0 (0.0 / 0.0), normal 0 (1.0 / 0.0),
+    normal 0 (-1.0 / 0.0), normal (0.0 / 0.0) (-1), normalOfVariance (1.0 / 0.0) 1,
+    normalOfVariance 0 (0.0 / 0.0), normalOfVariance 0 (1.0 / 0.0),
+    normalOfVariance 0 (-1.0 / 0.0), exponential (0.0 / 0.0), exponential (1.0 / 0.0),
+    exponential (-1.0 / 0.0)].mapM fun d ↦ do
+  try return toString (← d.sample.runWith 0) catch e => return toString e

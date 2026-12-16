@@ -41,7 +41,17 @@ def binomials(rng, n):
     return out
 
 
-PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials}
+def counts(rng, n):
+    out = []
+    for _ in range(n):
+        for lam in [0, 0.5, 3, 9.99, 10, 30, 1e6, 1e15]:
+            out.append(str(rng.poisson(lam)))
+        for p in [1, 0.5, 1 / 3, 0.2, 1e-3, 1e-12]:
+            out.append(str(rng.geometric(p)))
+    return out
+
+
+PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "counts": counts}
 
 
 def reference(rng, n):

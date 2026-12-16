@@ -13,8 +13,8 @@ import Variates
 `lake exe numpy-programs <program> <seed> <n>` runs a program with a generator seeded with `seed`.
 `scripts/numpy_programs.py` holds the same programs written with NumPy.
 
-* `integers`, `floats` and `binomials` print each draw on its own line, the floats as their bits.
-  `scripts/check_numpy.py` compares them with NumPy's.
+* `integers`, `floats`, `binomials` and `counts` print each draw on its own line, the floats as
+  their bits. `scripts/check_numpy.py` compares them with NumPy's.
 * `reference` prints the bits of its result and its running time in nanoseconds.
   `scripts/bench_numpy.py` compares that time with NumPy's.
 -/
@@ -42,6 +42,15 @@ def binomials (n : Nat) : VariatesT IO Unit := do
     for (k, p) in [(10, 0.3), (10, 0.7), (1000, 0.3), (1000, 0.7), (1, 0.5)] do
       IO.println (← binomial k p)
 
+/-- `n` rounds of `poisson lam` on eight means, on both sides of `10` where NumPy changes
+algorithm, then of `geometric p` on six parameters, on both sides of `1 / 3`. -/
+def counts (n : Nat) : VariatesT IO Unit := do
+  for _ in [:n] do
+    for lam in [0, 0.5, 3, 9.99, 10, 30, 1e6, 1e15] do
+      IO.println (← poisson lam)
+    for p in [1, 0.5, 1 / 3, 0.2, 1e-3, 1e-12] do
+      IO.println (← geometric p)
+
 /-- The sum over `n` steps of `k * x + e * u`, with `k`, `x`, `e` and `u` drawn from
 `binomial 20 0.3`, `standardNormal`, `exponential 2` and `uniform 0 1`. -/
 def reference (n : Nat) : VariatesT IO Float := do
@@ -64,6 +73,7 @@ public def main (args : List String) : IO UInt32 := do
     | "integers" => (integers n).runWith seed
     | "floats" => (floats n).runWith seed
     | "binomials" => (binomials n).runWith seed
+    | "counts" => (counts n).runWith seed
     | "reference" =>
       let t0 ← IO.monoNanosNow
       let r ← (reference n).runWith seed
@@ -74,5 +84,6 @@ public def main (args : List String) : IO UInt32 := do
       return 1
     return 0
   | _ =>
-    IO.eprintln "usage: numpy-programs (integers | floats | binomials | reference) <seed> <n>"
+    IO.eprintln
+      "usage: numpy-programs (integers | floats | binomials | counts | reference) <seed> <n>"
     return 1

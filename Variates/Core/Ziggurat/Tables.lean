@@ -9,8 +9,7 @@ module
 # The ziggurat tables
 
 This file holds the double-precision tables that NumPy's `random_standard_normal` and
-`random_standard_exponential` read, copied verbatim from
-`numpy/random/src/distributions/ziggurat_constants.h` in NumPy 2.5.5. Lean parses each of these
+`random_standard_exponential` read, copied verbatim from NumPy 2.5.5. Lean parses each of these
 literals to the same `Float` the C compiler produces, so the tables are the same numbers NumPy
 uses.
 
@@ -21,6 +20,16 @@ used by the rejection test on the strips that stick out of the curve. The `i` ta
 normal and the `e` tables the exponential.
 
 The single-precision tables are not copied: no sampler here needs them yet.
+
+## Main definitions
+
+* `norR`, `norInvR`, `ki`, `wi`, `fi`: the tables of the normal
+* `expR`, `ke`, `we`, `fe`: the tables of the exponential
+
+## References
+
+* NumPy's tables, in
+  <https://github.com/numpy/numpy/blob/v2.5.5/numpy/random/src/distributions/ziggurat_constants.h>
 -/
 
 @[expose] public section

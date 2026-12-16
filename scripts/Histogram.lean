@@ -29,8 +29,8 @@ followed by the number of pairs outside the grid. -/
 def counts (n k : Nat) : VariatesT Id (Array Nat) := do
   let mut c := Array.replicate (k * k + 1) 0
   for _ in [:n] do
-    let x ← standardNormal
-    let y ← standardNormal
+    let x ← standardNormal.draw
+    let y ← standardNormal.draw
     let i := match bin k x, bin k y with
       | some i, some j => k * i + j
       | _, _ => k * k

@@ -14,8 +14,7 @@ import Variates
 `scripts/numpy_programs.py` holds the same programs written with NumPy.
 
 * `integers`, `floats`, `binomials` and `counts` print each draw on its own line, the floats as
-  their bits.
-  `scripts/check_numpy.py` compares them with NumPy's.
+  their bits. `scripts/check_numpy.py` compares them with NumPy's.
 * `reference` prints the bits of its result and its running time in nanoseconds.
   `scripts/bench_numpy.py` compares that time with NumPy's.
 -/

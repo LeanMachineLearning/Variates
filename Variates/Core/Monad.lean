@@ -12,14 +12,16 @@ public import PCG64
 
 This file provides `VariatesT`, the monad transformer of computations that draw random values, and
 the three draws taken straight from its generator, the `PCG64` generator of the `PCG64` package.
+The distributions, in the folders `Continuous` and `Discrete`, are built on these three draws.
 
 ## Main definitions
 
 * `VariatesT`, `IO.runVariates`, `VariatesT.runWith`: the monad transformer of computations drawing
   from a `PCG64` generator, and how to run them
+* `IO.variatesRef`: the global generator, seeded from the system's random source
 * `IO.setVariatesSeed`: reseed the global generator that `IO.runVariates` draws from
-* `randUInt64` / `randUInt32` / `random`: the three outputs a `VariatesT` computation draws straight
-  from the generator
+* `randUInt64` / `randUInt32` / `nextDouble`: the three outputs a `VariatesT` computation draws
+  straight from the generator
 -/
 
 @[expose] public section
@@ -28,7 +30,8 @@ universe u v
 
 namespace Variates
 
-instance : Inhabited PCG64 where
+/-- The generator seeded with `0`, which `initialize` needs to declare `IO.variatesRef`. -/
+private instance : Inhabited PCG64 where
   default := PCG64.seed 0
 
 /-- A monad transformer to generate random objects using a `PCG64` generator. `VariatesT m α` should
@@ -56,8 +59,9 @@ halves of each 64-bit output are handed out in turn, see `PCG64.nextUInt32`. -/
   set (ULift.up g)
   return x
 
-/-- Sample a `Float` in `[0, 1)` from the generator, as NumPy's `next_double`. -/
-@[inline] def random : VariatesT m Float := do
+/-- Sample a `Float` in `[0, 1)` from the generator, as NumPy's `next_double`. The distribution
+`Variates.random` draws it. -/
+@[inline] def nextDouble : VariatesT m Float := do
   let (x, g) := (← get).down.uniform
   set (ULift.up g)
   return x

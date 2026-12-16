@@ -5,15 +5,14 @@ Authors: Gaëtan Serré
 -/
 module
 
-public import Variates.Basic
+public import Variates.Distribution
 
 /-!
 # Poisson distributions
 
 This file implements the two samplers behind NumPy's `Generator.poisson`: multiplying uniform draws
 until their product no longer exceeds `exp (-lam)` when `lam < 10`, and Hörmann's transformed
-rejection with squeeze, PTRS, beyond. `poissonDraw` chooses between them, and `poisson`, in
-`Variates.Distributions`, checks the mean then calls it.
+rejection with squeeze, PTRS, beyond. `poissonDraw` chooses between them.
 
 ## Main definitions
 
@@ -22,6 +21,7 @@ rejection with squeeze, PTRS, beyond. `poissonDraw` chooses between them, and `p
 * `PTRS`, `PTRS.setup`, `PTRS.draw`: NumPy's `random_poisson_ptrs`
 * `poissonDraw`: NumPy's `random_poisson`, which chooses between the two
 * `poissonLamMax`: NumPy's `POISSON_LAM_MAX`, the largest valid mean
+* `poisson`: the Poisson distribution, as NumPy's `Generator.poisson`
 
 ## Implementation notes
 
@@ -50,7 +50,7 @@ variable {m : Type → Type} [Monad m]
 /-- Multiply `prod` by uniform draws and count them while the product stays above `enlam`, as the
 loop of `random_poisson_mult`. -/
 partial def poissonMultLoop (enlam prod : Float) (x : Nat) : VariatesT m Nat := do
-  let prod := prod * (← random)
+  let prod := prod * (← nextDouble)
   if prod > enlam then poissonMultLoop enlam prod (x + 1) else return x
 
 /-- Sample the Poisson distribution of mean `lam` as NumPy's `random_poisson_mult`, used when
@@ -106,8 +106,8 @@ structure PTRS where
 `random_poisson_ptrs`. NumPy converts the candidate to `int64_t`, which saturates on arm64 as
 `Float.toInt64` does. -/
 partial def PTRS.draw (s : PTRS) : VariatesT m Nat := do
-  let u := (← random) - 0.5
-  let v ← random
+  let u := (← nextDouble) - 0.5
+  let v ← nextDouble
   let us := 0.5 - Float.abs u
   let k := (Float.floor (Float.fma (2 * s.a / us + s.b) u s.lam + 0.43)).toInt64
   if us ≥ 0.07 && v ≤ s.vr then return k.toInt.toNat
@@ -120,7 +120,7 @@ partial def PTRS.draw (s : PTRS) : VariatesT m Nat := do
     return k.toInt.toNat
   s.draw
 
-/-! ## The sampler -/
+/-! ## The distribution -/
 
 /-- Draw from the Poisson distribution of mean `lam`, for `lam ≥ 0`, as NumPy's `random_poisson`:
 by `poissonMult` when `lam < 10` and by PTRS beyond. `lam = 0` gives `0` without drawing. -/
@@ -132,5 +132,13 @@ by `poissonMult` when `lam < 10` and by PTRS beyond. `lam = 0` gives `0` without
 /-- NumPy's `POISSON_LAM_MAX`, the largest valid mean: `2 ^ 63` less ten standard deviations of the
 Poisson distribution of that mean, so that the draws fit in an `int64_t`. -/
 def poissonLamMax : Float := 9223372036854775808.0 - Float.sqrt 9223372036854775808.0 * 10
+
+/-- The Poisson distribution of mean `lam`, as NumPy's `Generator.poisson`: `← poisson 3` is
+`rng.poisson(3)`. Invalid unless `0 ≤ lam ≤ poissonLamMax`. -/
+@[inline] def poisson (lam : Float := 1) : Distribution Nat where
+  check := do
+    unless lam ≥ 0 do throw "lam < 0 or lam is NaN"
+    unless lam ≤ poissonLamMax do throw "lam value too large"
+  draw := poissonDraw lam
 
 end Variates

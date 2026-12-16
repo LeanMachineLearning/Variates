@@ -7,23 +7,32 @@ draws, bit for bit, what its NumPy version draws from [`numpy.random.default_rng
 Variates follows NumPy 2.5.5 as built on macOS arm64, where the CI runs. There, clang fuses each
 `a * b + c` of the samplers into a single `fma`, and Variates calls `Float.fma` at the same places.
 A build of NumPy without this fusion rounds twice and may differ in the last bit. Other versions of
-NumPy may draw differently.
+NumPy may draw differently. One difference is deliberate: no parameter may be NaN or infinite, while
+NumPy accepts such parameters in `normal` and `exponential` and draws `nan` or `inf` from them.
 
 <p align="center">
   <img src="assets/histogram.svg" alt="3D histogram of 1,000,000 disjoint pairs of standardNormal draws on an 11 × 11 grid of [−2.75, 2.75)²: the bars follow the bell of the standard normal density, chi-squared test p = 0.16" width="760">
 </p>
 
-Available distributions:
-- `random`
-- `uniformInt` / `uniformBoundedInt`
-- `uniformNat` / `uniformBoundedNat`
-- `uniform`
-- `normal` / `standardNormal`
-- `exponential` / `standardExponential`
-- `binomial`
-- `bernoulli`
-- `poisson`
-- `geometric`
+Each distribution is a value of type `Distribution α`, sampled with `←` in a `do` block of
+`VariatesT m`, for a monad `m` that throws `IO.Error` such as `IO`; `d.drawUnchecked` draws without
+checking the parameters in any monad:
+
+| NumPy                                                   | Variates                                            |
+| ------------------------------------------------------- | --------------------------------------------------- |
+| `rng.random()`                                          | `← random`                                          |
+| `rng.uniform(2, 5)`                                     | `← uniform 2 5`                                     |
+| `rng.normal(1, 2)`, `rng.standard_normal()`             | `← normal 1 2`, `← standardNormal`                  |
+| `rng.exponential(2)`, `rng.standard_exponential()`      | `← exponential 2`, `← standardExponential`          |
+| `rng.integers(6)`, `rng.integers(-5, 5, endpoint=True)` | `← uniformInt 6`, `← uniformBoundedInt (-5) 5 true` |
+| `rng.binomial(10, 0.3)`                                 | `← binomial 10 0.3`                                 |
+| `rng.poisson(3)`, `rng.geometric(0.2)`                  | `← poisson 3`, `← geometric 0.2`                    |
+
+The other distributions are `normalOfVariance`, `bernoulli`, `uniformNat` and `uniformBoundedNat`.
+New distributions are built with `<$>` and `<*>`: `(fun z ↦ z * z) <$> standardNormal` is the
+chi-squared distribution with one degree of freedom, and `(· / ·) <$> standardNormal <*>
+standardNormal` the standard Cauchy distribution. Such a distribution checks the parameters of all
+its parts before it draws anything, then draws them from left to right.
 
 ## Installation
 
@@ -48,25 +57,34 @@ import Variates
 
 open Variates
 
-def prog : VariatesT IO (List Float × Nat × Int) := do
-  let xs := [← normal 0 1, ← normal 0 1, ← normal 0 1]
-  let k ← binomial 10 0.3
-  let i ← uniformInt 6
-  return (xs, k, i)
+/-- The standard Cauchy distribution: the ratio of two independent standard normal draws. -/
+def cauchy : Distribution Float := (· / ·) <$> standardNormal <*> standardNormal
+
+/-- A normal draw plus a Cauchy draw. -/
+def prog : VariatesT IO Float := do
+  let x ← normal 1 2
+  let y ← cauchy
+  return x + y
 
 def main : IO Unit := do
-  -- ([0.304717, -1.039984, 0.750451], (4, 1))
-  IO.println (← prog.runWith 42)
-  -- a different draw at each run
-  IO.println (← IO.runVariates (exponential 2))
+  IO.println (← prog.runWith 0)       -- 1.045183
+  IO.println (← IO.runVariates prog)  -- a different draw at each run
 ```
 
-The first line prints what its NumPy version draws:
+With the seed 0, the first line shows the same draw as this NumPy code, up to how the number is
+printed:
 
 ```python
-rng = numpy.random.default_rng(42)
-[rng.normal(0, 1) for _ in range(3)], rng.binomial(10, 0.3), rng.integers(6)
+rng = numpy.random.default_rng(0)
+rng.normal(1, 2) + rng.standard_normal() / rng.standard_normal()
 ```
+
+## Organization
+
+* `Variates/Core`: the `VariatesT` monad transformer, the draws taken straight from the generator,
+  Lemire's bounded integers and the ziggurat
+* `Variates/Distribution.lean`: `Distribution` and its sampling
+* `Variates/Continuous`, `Variates/Discrete`: the distributions, one family per file
 
 ## Checks
 

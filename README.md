@@ -7,12 +7,14 @@ draws, bit for bit, what its NumPy version draws from [`numpy.random.default_rng
 Variates follows NumPy 2.5.5 as built on macOS arm64, where the CI runs. There, clang fuses each
 `a * b + c` of the samplers into a single `fma`, and Variates calls `Float.fma` at the same places.
 A build of NumPy without this fusion rounds twice and may differ in the last bit. Other versions of
-NumPy may draw differently. Three differences are deliberate. No parameter may be NaN or infinite,
-while NumPy accepts such parameters in `normal` and `exponential` and draws `nan` or `inf` from
-them. `uniform low high` needs `low < high`, while NumPy's `uniform(1, 1)` draws `1.0`. And
-`geometric` always returns, while NumPy's `geometric` loops forever on a few draws close to `1` for
-some `p ≥ 1 / 3`, where rounding stops its cumulative sum short of the draw, as
-[explained below](#the-geometric-loop).
+NumPy may draw differently. Three differences are deliberate:
+
+* no parameter may be NaN or infinite, while NumPy accepts such parameters in `normal` and
+  `exponential` and draws `nan` or `inf` from them;
+* `uniform low high` needs `low < high`, while NumPy's `uniform(1, 1)` draws `1.0`;
+* `geometric` always returns, while NumPy's `geometric` loops forever on a few draws close to `1`
+  for some `p ≥ 1 / 3`, where rounding stops its cumulative sum short of the draw, as
+  [explained below](#the-geometric-loop).
 
 <p align="center">
   <img src="assets/histogram.svg" alt="3D histogram of 1,000,000 disjoint pairs of standardNormal draws on an 11 × 11 grid of [−2.75, 2.75)²: the bars follow the bell of the standard normal density, chi-squared test p = 0.16" width="760">

@@ -11,7 +11,8 @@ import Variates
 
 Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)` with the `size`
 argument or with arrays of parameters, the floats being compared through their bits. The errors are
-raised where NumPy raises, but the messages for arrays of distributions are Variates' own. The
+raised where NumPy raises, but the messages for arrays of distributions are Variates' own, and a
+NaN or infinite parameter, which NumPy accepts in `normal`, is rejected. The
 scales and the widths are powers of two, so that `a + b * x` rounds alike with and without a fused
 multiply-add, and the Poisson draws are far from the integers and from the bound of the acceptance
 test: these values do not depend on how NumPy was built.
@@ -87,13 +88,15 @@ it is mapped as a function of its mean. -/
   return bits (← normal 1 2 [2]) ++ [(← normal 1 2).toBits]
 
 /- The parameters are checked even when the array has no entry, for one distribution and for an
-array of distributions; they are checked entry by entry, before the shapes; and an array that does
-not broadcast to the size is rejected. -/
-/-- info: ["scale < 0", "scale < 0", "high - low < 0", "high - low < 0",
+array of distributions; they are checked entry by entry, before the shapes, NaN included; and an
+array that does not broadcast to the size is rejected. -/
+/-- info: ["scale < 0", "loc is NaN or infinite", "scale < 0", "loc is NaN or infinite",
+  "high - low < 0", "high - low < 0",
   "shape mismatch: an array of shape [3] cannot be broadcast to the size [2, 2]"] -/
 #guard_msgs (whitespace := lax) in
-#eval [normal 0 (-1) [0],
+#eval [normal 0 (-1) [0], normal (0.0 / 0.0) 1 [0],
     Distribution.each (.zipWith! (normal · ·) (.ofList1 [0, 0, 0]) (.ofList1 [1, -1, 1])) [0, 3],
+    Distribution.each (.zipWith! (normal · ·) (.ofList1 [0, 0.0 / 0.0, 0]) (.ofList1 [1, 1, 1])),
     Distribution.each (.zipWith! uniform high low),
     Distribution.each (.zipWith! uniform high low) [2, 2],
     Distribution.each (.zipWith! uniform low high) [2, 2]].mapM fun d ↦ do

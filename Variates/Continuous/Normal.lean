@@ -64,15 +64,22 @@ bit of that same abscissa, as NumPy does. -/
 
 /-- The normal distribution of mean `loc` and standard deviation `scale`, as NumPy's
 `Generator.normal`: `← normal 1 2` is `rng.normal(1, 2)`. Invalid when `scale` is negative, `-0.0`
-included. -/
+included, and, unlike in NumPy, when `loc` or `scale` is NaN or infinite. -/
 @[inline] def normal (loc : Float := 0) (scale : Float := 1) : Distribution Float where
-  check := do if signBitSet scale then throw "scale < 0"
+  check := do
+    if signBitSet scale then throw "scale < 0"
+    checkFinite "loc" loc
+    checkFinite "scale" scale
   draw := do return Float.fma scale (← standardNormal.draw) loc
 
 /-- The normal distribution of mean `loc` and variance `var`, that is
-`normal loc (Float.sqrt var)`. Invalid when `var` is negative, `-0.0` included. -/
-@[inline] def normalOfVariance (loc : Float := 0) (var : Float := 1) : Distribution Float :=
-  let d := normal loc (Float.sqrt var)
-  { d with check := do if signBitSet var then throw "var < 0" else d.check }
+`normal loc (Float.sqrt var)`. Invalid when `var` is negative, `-0.0` included, and when `loc` or
+`var` is NaN or infinite. -/
+@[inline] def normalOfVariance (loc : Float := 0) (var : Float := 1) : Distribution Float where
+  check := do
+    if signBitSet var then throw "var < 0"
+    checkFinite "loc" loc
+    checkFinite "var" var
+  draw := (normal loc (Float.sqrt var)).draw
 
 end Variates

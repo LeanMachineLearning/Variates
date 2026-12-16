@@ -49,9 +49,12 @@ beyond `Ziggurat.expR` suffices. -/
       (fun _ ↦ do return Ziggurat.expR - Float.log1p (-(← nextDouble)))
 
 /-- The exponential distribution of mean `scale`, as NumPy's `Generator.exponential`:
-`← exponential 2` is `rng.exponential(2)`. Invalid when `scale` is negative, `-0.0` included. -/
+`← exponential 2` is `rng.exponential(2)`. Invalid when `scale` is negative, `-0.0` included, and,
+unlike in NumPy, when it is NaN or infinite. -/
 @[inline] def exponential (scale : Float := 1) : Distribution Float where
-  check := do if signBitSet scale then throw "scale < 0"
+  check := do
+    if signBitSet scale then throw "scale < 0"
+    checkFinite "scale" scale
   draw := do return scale * (← standardExponential.draw)
 
 end Variates

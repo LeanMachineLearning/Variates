@@ -27,6 +27,7 @@ on the arrays of the `Numeric` package, as NumPy's `size` argument.
 * the `Applicative` instance: `(fun z ↦ z * z) <$> standardNormal` and
   `(· + ·) <$> normal 0 1 <*> exponential 2` are distributions
 * `signBitSet`: NumPy's test for a negative parameter
+* `checkFinite`: reject a parameter that is NaN or infinite
 
 ## Implementation notes
 
@@ -43,8 +44,9 @@ namespace Variates
 /-- A distribution on `α`: the check of its parameters, and how to draw one value once they are
 valid. -/
 structure Distribution (α : Type) where
-  /-- The error for these parameters, if any: the message of NumPy's error for the distributions
-  of the library. -/
+  /-- The error for these parameters, if any: for the distributions of the library, the message of
+  NumPy's error where NumPy raises one, and otherwise the message of `checkFinite` when a parameter
+  is NaN or infinite. -/
   check : Except String Unit := .ok ()
   /-- Draw one value. Meaningful only when `check` succeeds. -/
   draw : VariatesT Id α
@@ -52,6 +54,12 @@ structure Distribution (α : Type) where
 /-- Whether `x` has its sign bit set without being NaN, NumPy's test for a negative parameter. -/
 @[inline] def signBitSet (x : Float) : Bool :=
   x.toBits - 0x8000000000000000 ≤ 0x7FF0000000000000
+
+/-- Throw `"{name} is NaN or infinite"` unless `x` is finite. No parameter of the library is NaN or
+infinite, while NumPy accepts such parameters in `normal` and `exponential`, and draws `nan` or
+`inf` from them. Called after NumPy's own checks, so that NumPy's errors keep their messages. -/
+@[inline] def checkFinite (name : String) (x : Float) : Except String Unit :=
+  unless x.isFinite do throw s!"{name} is NaN or infinite"
 
 namespace Distribution
 

@@ -10,8 +10,9 @@ import Variates
 
 Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)`, unless a test
 says otherwise, the floats being compared through their bits, or the message of the error it
-raises. The distributions are sampled in
-`VariatesT IO`, written `(m := IO)` where nothing else fixes the monad.
+raises. Where NumPy accepts a NaN or infinite parameter, the message is Variates' own. The
+distributions are sampled in `VariatesT IO`, written `(m := IO)` where nothing else fixes the
+monad.
 -/
 
 open Variates
@@ -107,25 +108,27 @@ open Variates
     try return toString (← (uniform low high).sample.runWith 0) catch e => return toString e
 
 /-- info: ["p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN",
-  "0"] -/
+  "p < 0, p > 1 or p is NaN", "p < 0, p > 1 or p is NaN", "0"] -/
 #guard_msgs (whitespace := lax) in
-#eval [-0.1, 1.5, 0.0 / 0.0, -0.0].mapM fun p ↦ do
+#eval [-0.1, 1.5, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, -0.0].mapM fun p ↦ do
   try return toString (← (binomial 10 p).sample.runWith 0) catch e => return toString e
 
 /- The mean ranges from `0` to `poissonLamMax`, whose draws are close to `2 ^ 63`. -/
-/-- info: ["lam < 0 or lam is NaN", "lam < 0 or lam is NaN", "lam value too large",
-  "lam value too large", "0", "0", "9223372007681083392"] -/
+/-- info: ["lam < 0 or lam is NaN", "lam < 0 or lam is NaN", "lam < 0 or lam is NaN",
+  "lam value too large", "lam value too large", "lam value too large", "0", "0",
+  "9223372007681083392"] -/
 #guard_msgs (whitespace := lax) in
-#eval [-1, 0.0 / 0.0, 1e20, .ofBits (poissonLamMax.toBits + 1), -0.0, 0, poissonLamMax].mapM
-  fun lam ↦ do
+#eval [-1, 0.0 / 0.0, -1.0 / 0.0, 1e20, .ofBits (poissonLamMax.toBits + 1), 1.0 / 0.0, -0.0, 0,
+    poissonLamMax].mapM fun lam ↦ do
     try return toString (← (poisson lam).sample.runWith 0) catch e => return toString e
 
 /- A tiny `p` gives the largest `int64_t`. -/
 /-- info: ["p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs",
+  "p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs",
   "p <= 0, p > 1 or p contains NaNs", "p <= 0, p > 1 or p contains NaNs", "1",
   "9223372036854775807"] -/
 #guard_msgs (whitespace := lax) in
-#eval [0, -0.1, 1.5, 0.0 / 0.0, 1, .ofBits 1].mapM fun p ↦ do
+#eval [0, -0.1, 1.5, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, 1, .ofBits 1].mapM fun p ↦ do
   try return toString (← (geometric p).sample.runWith 0) catch e => return toString e
 
 /- NumPy's reference build, on macOS arm64, fuses `a * b + c` into a fused multiply-add within an
@@ -138,3 +141,17 @@ expression, and so does `binomial`. With the seed `528414`, the 426th draw of th
   let p : Float := 0.412119392939301
   let xs ← binomial 4665733526348765 p [426]
   return (p.toBits == 4601095702895800284, xs.toList.getLast!)
+
+/- NumPy accepts NaN and infinite parameters in `normal` and `exponential`, and draws `nan` or
+`inf` from them. Variates rejects them, after NumPy's own checks. -/
+/-- info: ["loc is NaN or infinite", "loc is NaN or infinite", "scale is NaN or infinite",
+  "scale is NaN or infinite", "scale < 0", "scale < 0", "loc is NaN or infinite",
+  "var is NaN or infinite", "var is NaN or infinite", "var < 0", "scale is NaN or infinite",
+  "scale is NaN or infinite", "scale < 0"] -/
+#guard_msgs (whitespace := lax) in
+#eval [normal (0.0 / 0.0) 1, normal (-1.0 / 0.0) 1, normal 0 (0.0 / 0.0), normal 0 (1.0 / 0.0),
+    normal 0 (-1.0 / 0.0), normal (0.0 / 0.0) (-1), normalOfVariance (1.0 / 0.0) 1,
+    normalOfVariance 0 (0.0 / 0.0), normalOfVariance 0 (1.0 / 0.0),
+    normalOfVariance 0 (-1.0 / 0.0), exponential (0.0 / 0.0), exponential (1.0 / 0.0),
+    exponential (-1.0 / 0.0)].mapM fun d ↦ do
+  try return toString (← (d.sample.runWith 0 : IO Float)) catch e => return toString e

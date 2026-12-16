@@ -21,6 +21,9 @@ public import Variates.Distribution
 contracts the expression into a fused multiply-add, which clang does on arm64. A NumPy built without
 that contraction rounds twice and may differ in the last bit.
 
+`uniform` rejects `low = high`, as `uniformBoundedInt` rejects an empty range, while NumPy accepts
+it and draws `low`. The check comes after NumPy's own, so that NumPy's errors keep their messages.
+
 ## References
 
 * NumPy's samplers, in
@@ -37,12 +40,13 @@ namespace Variates
   draw := nextDouble
 
 /-- The uniform distribution on `[low, high)`, as NumPy's `Generator.uniform`: `← uniform 2 5` is
-`rng.uniform(2, 5)`. Invalid when `high - low` is not finite or is negative, `-0.0` included. -/
+`rng.uniform(2, 5)`. Invalid unless `low < high` and `high - low` is finite. -/
 @[inline] def uniform (low high : Float) : Distribution Float where
   check := do
     let range := high - low
     if !range.isFinite then throw "high - low range exceeds valid bounds"
     if signBitSet range then throw "high - low < 0"
+    if range == 0 then throw "low >= high"
   draw := do return Float.fma (← nextDouble) (high - low) low
 
 end Variates

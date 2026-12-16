@@ -10,7 +10,8 @@ import Variates
 
 Each expected value is what NumPy 2.5.5 draws from `numpy.random.default_rng(0)`, unless a test
 says otherwise, the floats being compared through their bits, or the message of the error it
-raises. Where NumPy accepts a NaN or infinite parameter, the message is Variates' own. The
+raises. Where NumPy accepts a parameter that Variates rejects, NaN or infinite, or `low = high` in
+`uniform`, the message is Variates' own. The
 distributions are sampled in `VariatesT IO`, written `(m := IO)` where nothing else fixes the
 monad.
 -/
@@ -99,10 +100,13 @@ open Variates
 #eval VariatesT.runWith (m := IO) 0 do
   return [(← normal 1 2).toBits, (← normal 1 2).toBits, (← normal 1 2).toBits]
 
+/- NumPy accepts `low = high` and draws `low`, while Variates rejects it. -/
 /-- info: ["high - low < 0", "high - low < 0", "high - low range exceeds valid bounds",
-  "high - low range exceeds valid bounds", "high - low range exceeds valid bounds"] -/
+  "high - low range exceeds valid bounds", "high - low range exceeds valid bounds", "low >= high",
+  "low >= high", "0.000000"] -/
 #guard_msgs (whitespace := lax) in
-#eval [(1.0, 0.0), (0.0, -0.0), (0.0, 1.0 / 0.0), (0.0 / 0.0, 1.0), (-1e308, 1e308)].mapM
+#eval [(1.0, 0.0), (0.0, -0.0), (0.0, 1.0 / 0.0), (0.0 / 0.0, 1.0), (-1e308, 1e308), (1.0, 1.0),
+    (-0.0, 0.0), (0.0, .ofBits 1)].mapM
   fun (low, high) ↦ do
     try return toString (← (uniform low high).sample.runWith 0) catch e => return toString e
 

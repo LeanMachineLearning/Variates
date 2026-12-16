@@ -21,6 +21,17 @@ and inverting it with an exponential draw below. `geometricDraw` chooses between
 * `geometricDraw`: NumPy's `random_geometric`, which chooses between the two
 * `geometric`: the geometric distribution, as NumPy's `Generator.geometric`
 
+## Implementation notes
+
+NumPy's `random_geometric_search` adds the probabilities of `1, 2, …` trials until their sum reaches
+the uniform draw `u`. Rounding can stop the sum short of `u`: for `p = 0.7` it ends at
+`1 - 3 * 2 ^ (-53)`, below the largest draw `1 - 2 ^ (-53)`, and NumPy then loops forever. Such
+draws are very rare: only about one `p ≥ 1 / 3` in five has any, and then only a few of the
+`2 ^ 53` possible draws, two for `p = 0.7`, so that a draw hangs NumPy with a probability of about
+`10 ^ (-15)` at most. `geometricSearch` returns there instead: once a sum no longer changes, it
+never will, and the sum takes finitely many values, so the loop ends. Every draw on which NumPy
+returns gives the same count.
+
 ## References
 
 * NumPy's samplers, in
@@ -34,11 +45,14 @@ namespace Variates
 variable {m : Type → Type} [Monad m]
 
 /-- The first number of trials `x` whose cumulative probability `sum` reaches `u`, the probability
-of `x` trials exactly being `prod`, as the loop of `random_geometric_search`. -/
+of `x` trials exactly being `prod`, as the loop of `random_geometric_search`. When adding the next
+probability leaves `sum` unchanged, below `u`, NumPy loops forever, and this returns the next
+number of trials instead. -/
 partial def geometricSearchLoop (q u sum prod : Float) (x : Nat) : Nat :=
   if u > sum then
     let prod := prod * q
-    geometricSearchLoop q u (sum + prod) prod (x + 1)
+    let next := sum + prod
+    if next == sum then x + 1 else geometricSearchLoop q u next prod (x + 1)
   else x
 
 /-- Sample the geometric distribution of parameter `p` by walking up its cumulative distribution

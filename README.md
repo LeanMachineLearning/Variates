@@ -7,9 +7,12 @@ draws, bit for bit, what its NumPy version draws from [`numpy.random.default_rng
 Variates follows NumPy 2.5.5 as built on macOS arm64, where the CI runs. There, clang fuses each
 `a * b + c` of the samplers into a single `fma`, and Variates calls `Float.fma` at the same places.
 A build of NumPy without this fusion rounds twice and may differ in the last bit. Other versions of
-NumPy may draw differently. Two differences are deliberate. No parameter may be NaN or infinite,
+NumPy may draw differently. Three differences are deliberate. No parameter may be NaN or infinite,
 while NumPy accepts such parameters in `normal` and `exponential` and draws `nan` or `inf` from
-them. And `uniform low high` needs `low < high`, while NumPy's `uniform(1, 1)` draws `1.0`.
+them. `uniform low high` needs `low < high`, while NumPy's `uniform(1, 1)` draws `1.0`. And
+`geometric` always returns, while NumPy's `geometric` loops forever on a few draws close to `1` for
+some `p ≥ 1 / 3`, where rounding stops its cumulative sum short of the draw, as
+[explained below](#the-geometric-loop).
 
 <p align="center">
   <img src="assets/histogram.svg" alt="3D histogram of 1,000,000 disjoint pairs of standardNormal draws on an 11 × 11 grid of [−2.75, 2.75)²: the bars follow the bell of the standard normal density, chi-squared test p = 0.16" width="760">
@@ -79,6 +82,19 @@ printed:
 rng = numpy.random.default_rng(0)
 rng.normal(1, 2) + rng.standard_normal() / rng.standard_normal()
 ```
+
+## The geometric loop
+
+For `p ≥ 1 / 3`, NumPy's `geometric` draws `u` uniform in `[0, 1)`, then adds the probabilities
+`p`, `p (1 - p)`, `p (1 - p) ^ 2`, … of `1, 2, 3, …` trials until their sum reaches `u`. In floating
+point, the sum stops growing once these probabilities are too small to change it, and it can stop
+below the largest draws: for `p = 0.7`, it stays at `1 - 3 * 2 ^ (-53)` from the 31st trial on, so
+NumPy loops forever on the draws `1 - 2 ^ (-52)` and `1 - 2 ^ (-53)`. Such draws are very rare:
+only about one `p ≥ 1 / 3` in five has any, and then only a few of the `2 ^ 53` possible draws, so
+that a draw hangs NumPy with a probability of about `10 ^ (-15)` at most. Variates returns as soon
+as the sum stops growing, with the number of trials reached, `32` for `p = 0.7`. A sum that has
+stopped growing never grows again, so these are exactly the draws on which NumPy never returns: on
+every other draw, Variates returns the same count as NumPy.
 
 ## Organization
 

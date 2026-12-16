@@ -134,6 +134,17 @@ open Variates
 #eval [0, -0.1, 1.5, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0, 1, .ofBits 1].mapM fun p ↦ do
   try return toString (← (geometric p).sample.runWith 0) catch e => return toString e
 
+/- From this generator, `nextDouble` draws `1 - 2 ^ (-53)`, its largest value. With `p = 0.7`, the
+cumulative sum of NumPy's `random_geometric_search` stops at `1 - 3 * 2 ^ (-53)` after `31` trials,
+and NumPy loops forever, while `geometric` returns `32`. -/
+/-- info: (true, 32) -/
+#guard_msgs in
+#eval do
+  let g : PCG64 :=
+    { stateHi := 0x88f084594a3f7bcb, stateLo := 0xcea86e9f1d22a6e6, incHi := 0, incLo := 1 }
+  return (g.uniform.1 == 1 - (2 : Float) ^ (-53 : Float),
+    ← (StateT.run' (geometric 0.7).sample (ULift.up g) : IO Nat))
+
 /- NumPy's reference build, on macOS arm64, fuses `a * b + c` into a fused multiply-add within an
 expression, and so does `binomial`. With the seed `528414`, the 426th draw of this binomial is
 `1922839167454475` there, while a NumPy built without fused multiply-adds draws

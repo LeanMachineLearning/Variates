@@ -51,7 +51,22 @@ def counts(rng, n):
     return out
 
 
-PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "counts": counts}
+def shapes(rng, n):
+    out = []
+    for _ in range(n):
+        for shape in [0, 1e-3, 0.3, 1, 1.5, 2.5, 1e3]:
+            out.append(bits(rng.standard_gamma(shape)))
+        out.append(bits(rng.gamma(2, 3)))
+        for a, b in [(0.5, 0.5), (1, 1), (1e-3, 2e-3), (1e-200, 2e-200), (2, 5), (0.5, 3),
+                     (3, 0.5)]:
+            out.append(bits(rng.beta(a, b)))
+        out.append(bits(rng.standard_cauchy()))
+        out.append(bits(rng.pareto(3)))
+    return out
+
+
+PROGRAMS = {"integers": integers, "floats": floats, "binomials": binomials, "counts": counts,
+            "shapes": shapes}
 
 
 def reference(rng, n):

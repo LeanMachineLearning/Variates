@@ -56,8 +56,8 @@ structure Distribution (α : Type) where
   x.toBits - 0x8000000000000000 ≤ 0x7FF0000000000000
 
 /-- Throw `"{name} is NaN or infinite"` unless `x` is finite. No parameter of the library is NaN or
-infinite, while NumPy accepts such parameters in `normal` and `exponential`, and draws `nan` or
-`inf` from them. Called after NumPy's own checks, so that NumPy's errors keep their messages. -/
+infinite, while NumPy accepts such parameters in `normal`, `exponential`, `gamma`, `beta` and
+`pareto`, and draws `nan`, `inf` or `0` from them. Called after NumPy's own checks, so that NumPy's errors keep their messages. -/
 @[inline] def checkFinite (name : String) (x : Float) : Except String Unit :=
   unless x.isFinite do throw s!"{name} is NaN or infinite"
 

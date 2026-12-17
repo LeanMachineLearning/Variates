@@ -32,10 +32,12 @@ checking the parameters in any monad:
 | `rng.exponential(2)`, `rng.standard_exponential()`      | `← exponential 2`, `← standardExponential`          |
 | `rng.integers(6)`, `rng.integers(-5, 5, endpoint=True)` | `← uniformInt 6`, `← uniformBoundedInt (-5) 5 true` |
 | `rng.binomial(10, 0.3)`                                 | `← binomial 10 0.3`                                 |
-| `rng.poisson(3)`, `rng.geometric(0.2)`                  | `← poisson 3`, `← geometric 0.2`                    |
+| `rng.poisson(3)`                                        | `← poisson 3`                                       |
+| `rng.geometric(0.2)`                                    | `← geometric 0.2`                                   |
 | `rng.gamma(2, 3)`, `rng.standard_gamma(2)`              | `← gamma 2 3`, `← standardGamma 2`                  |
 | `rng.beta(2, 5)`                                        | `← beta 2 5`                                        |
-| `rng.standard_cauchy()`, `rng.pareto(3)`                | `← standardCauchy`, `← pareto 3`                    |
+| `rng.standard_cauchy()`                                 | `← standardCauchy`                                  |
+| `rng.pareto(3)`                                         | `← pareto 3`                                        |
 
 The other distributions are `normalOfVariance`, `bernoulli`, `uniformNat` and `uniformBoundedNat`.
 New distributions are built with `<$>` and `<*>`: `(fun z ↦ z * z) <$> standardNormal` is the

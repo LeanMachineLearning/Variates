@@ -2,6 +2,16 @@
 Copyright (c) 2026 Gaëtan Serré. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Gaëtan Serré
+
+The tables of this file are copied from NumPy 2.5.5 and converted to the syntax of Lean. The
+original tables are in `numpy/random/src/distributions/ziggurat_constants.h`, which these notices
+cover:
+Copyright (c) 2005-2025, NumPy Developers. All rights reserved.
+Copyright (c) 2019 Kevin Sheppard. All rights reserved.
+The ziggurat methods of NumPy are derived from Julia, with the notice:
+Copyright (c) 2009-2019: Jeff Bezanson, Stefan Karpinski, Viral B. Shah, and other contributors
+NumPy is released under the BSD 3-Clause license and Julia under the MIT license. Both licenses are
+reproduced in the file LICENSES/NumPy.md.
 -/
 module
 

@@ -11,7 +11,7 @@ relaxedAutoImplicit = false
 [[require]]
 name = "batteries"
 scope = "leanprover-community"
-rev = "v4.37.0-rc1"
+rev = "v4.37.0"
 
 [[require]]
 name = "pcg64"

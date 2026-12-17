@@ -9,8 +9,8 @@ Variates follows NumPy 2.5.5 as built on macOS arm64, where the CI runs. There, 
 A build of NumPy without this fusion rounds twice and may differ in the last bit. Other versions of
 NumPy may draw differently. Three differences are deliberate:
 
-* no parameter may be NaN or infinite, while NumPy accepts such parameters in `normal` and
-  `exponential` and draws `nan` or `inf` from them;
+* no parameter may be NaN or infinite, while NumPy accepts such parameters in `normal`,
+  `exponential`, `gamma`, `beta` and `pareto`, and draws `nan`, `inf` or `0` from them;
 * `uniform low high` needs `low < high`, while NumPy's `uniform(1, 1)` draws `1.0`;
 * `geometric` always returns, while NumPy's `geometric` loops forever on a few draws close to `1`
   for some `p ≥ 1 / 3`, where rounding stops its cumulative sum short of the draw, as
@@ -33,11 +33,14 @@ checking the parameters in any monad:
 | `rng.integers(6)`, `rng.integers(-5, 5, endpoint=True)` | `← uniformInt 6`, `← uniformBoundedInt (-5) 5 true` |
 | `rng.binomial(10, 0.3)`                                 | `← binomial 10 0.3`                                 |
 | `rng.poisson(3)`, `rng.geometric(0.2)`                  | `← poisson 3`, `← geometric 0.2`                    |
+| `rng.gamma(2, 3)`, `rng.standard_gamma(2)`              | `← gamma 2 3`, `← standardGamma 2`                  |
+| `rng.beta(2, 5)`                                        | `← beta 2 5`                                        |
+| `rng.standard_cauchy()`, `rng.pareto(3)`                | `← standardCauchy`, `← pareto 3`                    |
 
 The other distributions are `normalOfVariance`, `bernoulli`, `uniformNat` and `uniformBoundedNat`.
 New distributions are built with `<$>` and `<*>`: `(fun z ↦ z * z) <$> standardNormal` is the
-chi-squared distribution with one degree of freedom, and `(· / ·) <$> standardNormal <*>
-standardNormal` the standard Cauchy distribution. Such a distribution checks the parameters of all
+chi-squared distribution with one degree of freedom, and `standardCauchy` is
+`(· / ·) <$> standardNormal <*> standardNormal`. Such a distribution checks the parameters of all
 its parts before it draws anything, then draws them from left to right.
 
 ## Installation
@@ -63,17 +66,17 @@ import Variates
 
 open Variates
 
-/-- The standard Cauchy distribution: the ratio of two independent standard normal draws. -/
-def cauchy : Distribution Float := (· / ·) <$> standardNormal <*> standardNormal
+/-- The larger of two uniform draws: the beta distribution of parameters `2` and `1`. -/
+def maxOfTwo : Distribution Float := max <$> random <*> random
 
-/-- A normal draw plus a Cauchy draw. -/
+/-- A normal draw plus the larger of two uniform draws. -/
 def prog : VariatesT IO Float := do
   let x ← normal 1 2
-  let y ← cauchy
+  let y ← maxOfTwo
   return x + y
 
 def main : IO Unit := do
-  IO.println (← prog.runWith 0)       -- 1.045183
+  IO.println (← prog.runWith 0)       -- 1.521247
   IO.println (← IO.runVariates prog)  -- a different draw at each run
 ```
 
@@ -82,7 +85,7 @@ printed:
 
 ```python
 rng = numpy.random.default_rng(0)
-rng.normal(1, 2) + rng.standard_normal() / rng.standard_normal()
+rng.normal(1, 2) + max(rng.random(), rng.random())
 ```
 
 ## The geometric loop
@@ -110,7 +113,7 @@ every other draw, Variates returns the same count as NumPy.
 The scripts need NumPy 2.5.5.
 
 ```bash
-python3 scripts/check_numpy.py   # same draws as NumPy on four programs
+python3 scripts/check_numpy.py   # same draws as NumPy on five programs
 python3 scripts/bench_numpy.py   # running time against NumPy
 ```
 

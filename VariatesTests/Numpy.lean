@@ -100,6 +100,55 @@ open Variates
 #eval VariatesT.runWith (m := IO) 0 do
   return [(← normal 1 2).toBits, (← normal 1 2).toBits, (← normal 1 2).toBits]
 
+/- `standardGamma` uses a rejection loop on uniform and exponential draws below `1`, and the method
+of Marsaglia and Tsang above. -/
+/-- info: [4601519877635989282, 4565385058186578607, 4607047331658398039] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← standardGamma 0.5).toBits, (← standardGamma 0.5).toBits,
+    (← standardGamma 0.5).toBits]
+
+/-- info: [4612490036868382085, 4614506771663149585, 4609298941387762951] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← standardGamma 2.5).toBits, (← standardGamma 2.5).toBits,
+    (← standardGamma 2.5).toBits]
+
+/-- info: [4617881767029583850, 4620595370137517828, 4614386093535184472] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← gamma 2 3).toBits, (← gamma 2 3).toBits, (← gamma 2 3).toBits]
+
+/- `beta` uses Jöhnk's algorithm when both parameters are at most `1`, through logarithms when a
+power underflows, as with `beta 1e-3 2e-3`, and two gamma draws otherwise. -/
+/-- info: [4605812343774384042, 4605921947092388271, 4601036237636962073] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← beta 0.5 0.5).toBits, (← beta 0.5 0.5).toBits, (← beta 0.5 0.5).toBits]
+
+/-- info: [4607182418800017408, 0, 3560438843598144700] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← beta 1e-3 2e-3).toBits, (← beta 1e-3 2e-3).toBits, (← beta 1e-3 2e-3).toBits]
+
+/- The gamma draws fuse `1 + c * x` and the bounds of the method of Marsaglia and Tsang into fused
+multiply-adds, as NumPy does on macOS arm64. Without them, the third draw would be
+`4596716550641867904`. -/
+/-- info: [4597402601043852859, 4593057736648020377, 4596716550641867907] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← beta 2 5).toBits, (← beta 2 5).toBits, (← beta 2 5).toBits]
+
+/-- info: [13830119818571617617, 4618559717161413613, 13832722519139535948] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← standardCauchy).toBits, (← standardCauchy).toBits, (← standardCauchy).toBits]
+
+/-- info: [4598254180038140163, 4600963108393292735, 4574287047487775150] -/
+#guard_msgs in
+#eval VariatesT.runWith (m := IO) 0 do
+  return [(← pareto 3).toBits, (← pareto 3).toBits, (← pareto 3).toBits]
+
 /- NumPy accepts `low = high` and draws `low`, while Variates rejects it. -/
 /-- info: ["high - low < 0", "high - low < 0", "high - low range exceeds valid bounds",
   "high - low range exceeds valid bounds", "high - low range exceeds valid bounds", "low >= high",
@@ -169,4 +218,19 @@ expression, and so does `binomial`. With the seed `528414`, the 426th draw of th
     normalOfVariance 0 (0.0 / 0.0), normalOfVariance 0 (1.0 / 0.0),
     normalOfVariance 0 (-1.0 / 0.0), exponential (0.0 / 0.0), exponential (1.0 / 0.0),
     exponential (-1.0 / 0.0)].mapM fun d ↦ do
+  try return toString (← d.sample.runWith 0) catch e => return toString e
+
+/- NumPy accepts NaN and infinite parameters in `standardGamma`, `gamma`, `beta` and `pareto`, and
+draws `nan`, `inf` or `0` from them. Variates rejects them, after NumPy's own checks. A shape of `0`
+gives `0`, and parameters of `beta` both below `3e-103` give `0` or `1`. -/
+/-- info: ["shape < 0", "shape < 0", "shape is NaN or infinite", "shape is NaN or infinite",
+  "0.000000", "scale < 0", "scale < 0", "scale is NaN or infinite", "a <= 0", "b <= 0", "b <= 0",
+  "a is NaN or infinite", "b is NaN or infinite", "0.000000", "a <= 0", "a <= 0",
+  "a is NaN or infinite", "a is NaN or infinite"] -/
+#guard_msgs (whitespace := lax) in
+#eval [standardGamma (-1), standardGamma (-0.0), standardGamma (0.0 / 0.0),
+    standardGamma (1.0 / 0.0), standardGamma 0, gamma 2 (-0.0), gamma (0.0 / 0.0) (-1),
+    gamma 2 (1.0 / 0.0), beta 0 1, beta 1 (-0.0), beta (0.0 / 0.0) 0, beta (1.0 / 0.0) 1,
+    beta 1 (0.0 / 0.0), beta 1e-200 2e-200, pareto 0, pareto (-1.0 / 0.0), pareto (0.0 / 0.0),
+    pareto (1.0 / 0.0)].mapM fun d ↦ do
   try return toString (← d.sample.runWith 0) catch e => return toString e

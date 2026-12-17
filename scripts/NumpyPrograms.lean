@@ -13,8 +13,8 @@ import Variates
 `lake exe numpy-programs <program> <seed> <n>` runs a program with a generator seeded with `seed`.
 `scripts/numpy_programs.py` holds the same programs written with NumPy.
 
-* `integers`, `floats`, `binomials` and `counts` print each draw on its own line, the floats as
-  their bits. `scripts/check_numpy.py` compares them with NumPy's.
+* `integers`, `floats`, `binomials`, `counts` and `shapes` print each draw on its own line, the
+  floats as their bits. `scripts/check_numpy.py` compares them with NumPy's.
 * `reference` prints the bits of its result and its running time in nanoseconds.
   `scripts/bench_numpy.py` compares that time with NumPy's.
 -/
@@ -51,6 +51,19 @@ def counts (n : Nat) : VariatesT IO Unit := do
     for p in [1, 0.5, 1 / 3, 0.2, 1e-3, 1e-12] do
       IO.println (← geometric p)
 
+/-- `n` rounds of `standardGamma` on seven shapes, on both sides of `1`, of `gamma 2 3`, of `beta`
+on seven pairs, through each of NumPy's branches, of `standardCauchy` and of `pareto 3`. -/
+def shapes (n : Nat) : VariatesT IO Unit := do
+  for _ in [:n] do
+    for shape in [0, 1e-3, 0.3, 1, 1.5, 2.5, 1e3] do
+      IO.println (← standardGamma shape).toBits
+    IO.println (← gamma 2 3).toBits
+    for (a, b) in [(0.5, 0.5), (1, 1), (1e-3, 2e-3), (1e-200, 2e-200), (2, 5), (0.5, 3),
+        (3, 0.5)] do
+      IO.println (← beta a b).toBits
+    IO.println (← standardCauchy).toBits
+    IO.println (← pareto 3).toBits
+
 /-- The sum over `n` steps of `k * x + e * u`, with `k`, `x`, `e` and `u` drawn from
 `binomial 20 0.3`, `standardNormal`, `exponential 2` and `uniform 0 1`. -/
 def reference (n : Nat) : VariatesT IO Float := do
@@ -74,6 +87,7 @@ public def main (args : List String) : IO UInt32 := do
     | "floats" => (floats n).runWith seed
     | "binomials" => (binomials n).runWith seed
     | "counts" => (counts n).runWith seed
+    | "shapes" => (shapes n).runWith seed
     | "reference" =>
       let t0 ← IO.monoNanosNow
       let r ← (reference n).runWith seed
@@ -85,5 +99,6 @@ public def main (args : List String) : IO UInt32 := do
     return 0
   | _ =>
     IO.eprintln
-      "usage: numpy-programs (integers | floats | binomials | counts | reference) <seed> <n>"
+      "usage: numpy-programs (integers | floats | binomials | counts | shapes | reference) <seed> \
+        <n>"
     return 1

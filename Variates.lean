@@ -1,7 +1,11 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import Variates.Continuous.Beta
+public import Variates.Continuous.Cauchy
 public import Variates.Continuous.Exponential
+public import Variates.Continuous.Gamma
 public import Variates.Continuous.Normal
+public import Variates.Continuous.Pareto
 public import Variates.Continuous.Uniform
 public import Variates.Core.Bounded
 public import Variates.Core.Monad

@@ -11,6 +11,7 @@ It is released under the BSD 3-Clause license, reproduced in the file LICENSES/N
 -/
 module
 
+public import FFI.Float
 public import Variates.Continuous.Exponential
 
 /-!

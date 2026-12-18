@@ -6,24 +6,14 @@ Authors: Gaëtan Serré
 module
 
 /-!
-# `log1p` and `expm1` for `Float`
+# `expm1` for `Float`
 
-This file binds `Float.log1p` and `Float.expm1` to the C99 functions `log1p` and `expm1`, which the
-core library does not provide.
+This file binds `Float.expm1` to the C99 function `expm1`, which the core library does not provide.
 -/
 
 public section
 
 namespace Float
-
-/--
-Computes `log (1 + x)`, accurately even for `x` close to `0`, where `Float.log (1 + x)` loses
-significant digits to the rounding of `1 + x`.
-
-This function does not reduce in the kernel. It is implemented in compiled code by the C function
-`log1p`.
--/
-@[extern "log1p"] opaque log1p (x : Float) : Float
 
 /--
 Computes `exp x - 1`, accurately even for `x` close to `0`, where `Float.exp x - 1` loses

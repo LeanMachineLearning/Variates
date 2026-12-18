@@ -56,7 +56,7 @@ git = "https://github.com/LeanMachineLearning/Variates"
 rev = "main"
 ```
 
-Variates uses the toolchain `leanprover/lean4:v4.37.0-rc1`.
+Variates uses the toolchain `leanprover/lean4:v4.38.0-rc1`.
 
 ## Example
 

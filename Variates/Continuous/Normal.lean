@@ -14,7 +14,6 @@ reproduced in the file LICENSES/NumPy.md.
 -/
 module
 
-public import FFI.Float
 public import Variates.Core.Ziggurat.Sampler
 public import Variates.Core.Ziggurat.Tables
 public import Variates.Distribution
